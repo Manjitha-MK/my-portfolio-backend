@@ -1,52 +1,53 @@
 import Project from "../models/projects.js";
 
-export function createProject(req, res) {
-  const {
-    projectId,
-    projectName,
-    description,
-    projectSummary,
-    category,
-    technologies,
-    projectUrl,
-    githubUrl,
-    isFeatured,
-  } = req.body;
 
-  // Get uploaded image paths from Multer
-  const imagePaths =
-    req.files?.map((file) => `/uploads/${file.filename}`) || [];
+export async function createProject(req, res) {
+  try {
+    const {
+      projectId,
+      projectName,
+      description,
+      projectSummary,
+      category,
+      technologies,
+      projectUrl,
+      githubUrl,
+      isFeatured,
+    } = req.body;
 
-  const project = new Project({
-    projectId,
-    projectName,
-    description,
-    projectSummary,
-    category,
-    technologies: Array.isArray(technologies)
-      ? technologies
-      : technologies.split(","), // to support both string or array
-    projectUrl,
-    githubUrl,
-    Images: imagePaths,
-    isFeatured: isFeatured === "true",
-  });
-  console.log("Create project input:", req.body, req.files);
+    // Get Cloudinary image URLs
+    const imagePaths =
+      req.files?.map((file) => file.path) || [];
 
-  project
-    .save()
-    .then(() => {
-      res.status(201).json({
-        message: "Project created",
-        project,
-      });
-    })
-    .catch((error) => {
-      res.status(400).json({
-        message: error.message,
-      });
+    const project = new Project({
+      projectId,
+      projectName,
+      description,
+      projectSummary,
+      category,
+      technologies: Array.isArray(technologies)
+        ? technologies
+        : (technologies || "").split(",").map((tech) => tech.trim()),
+      projectUrl,
+      githubUrl,
+      Images: imagePaths,
+      isFeatured: isFeatured === "true",
     });
+
+    await project.save();
+
+    res.status(201).json({
+      message: "Project created",
+      project,
+    });
+
+  } catch (error) {
+    res.status(400).json({
+      message: error.message,
+    });
+  }
 }
+
 
 export function getProject(req, res) {
   Project.find({}).then((projects) => {
@@ -102,18 +103,27 @@ export function deleteProject(req, res) {
     });
 }
 
+
 export async function updateProject(req, res) {
   try {
-    const productId = req.params.projectId;
+    const projectId = req.params.projectId;
 
     let existingImages = [];
+
     try {
       existingImages = JSON.parse(req.body.existingImages || "[]");
     } catch (err) {
-      console.error("Invalid JSON in existingImages:", err.message);
+      return res.status(400).json({
+        message: "Invalid existingImages format",
+      });
     }
 
-    const newImages = (req.files?.newImages || []).map((file) => file.filename);
+    // Get new Cloudinary image URLs
+    const newImages = (req.files?.newImages || []).map(
+      (file) => file.path
+    );
+
+    // Keep old images and add new images
     const allImages = [...existingImages, ...newImages];
 
     const updatedData = {
@@ -129,21 +139,28 @@ export async function updateProject(req, res) {
       isFeatured: req.body.isFeatured === "true",
     };
 
-    console.log("Updating project:", productId);
-    console.log("Data:", updatedData);
-
     const result = await Project.updateOne(
-      { projectId: productId },
+      { projectId },
       updatedData
     );
 
-    if (result.modifiedCount === 0) {
-      return res.status(200).json({ message: "No changes were made" });
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        message: "Project not found",
+      });
     }
 
-    res.json({ message: "Project Updated" });
+    res.json({
+      message: "Project updated successfully",
+    });
+
   } catch (error) {
     console.error("Error updating project:", error);
-    res.status(500).json({ message: "Server Error", error: error.message });
+
+    res.status(500).json({
+      message: "Server Error",
+      error: error.message,
+    });
   }
 }
+
