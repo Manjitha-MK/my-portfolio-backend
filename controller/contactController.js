@@ -62,28 +62,32 @@ export const createContactMessage = async (req, res) => {
     });
 
     // 2. Send email notification
+    // 2. Send email notification
     let emailSent = false;
 
     try {
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        await transporter.sendMail({
-          from: `"Portfolio Contact" <${process.env.EMAIL_USER}>`,
-          to: process.env.EMAIL_USER,
-          replyTo: cleanEmail,
-          subject: `New Portfolio Message from ${cleanName}`,
-          text: `
+      if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error("EMAIL_USER or EMAIL_PASS is missing");
+      }
+
+      await transporter.sendMail({
+        from: `"Portfolio Contact" <${process.env.EMAIL_USER}>`,
+        to: process.env.EMAIL_USER,
+        replyTo: cleanEmail,
+        subject: `New Portfolio Message from ${cleanName}`,
+        text: `
 Name: ${cleanName}
 Email: ${cleanEmail}
 
 Message:
 ${cleanMessage}
-          `,
-        });
+    `,
+      });
 
-        emailSent = true;
-      }
+      emailSent = true;
+      console.log("Contact email sent successfully");
     } catch (emailError) {
-      console.error("Email notification failed:", emailError);
+      console.error("Email notification failed:", emailError.message);
     }
 
     // 3. Return success
