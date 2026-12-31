@@ -119,7 +119,7 @@ export async function updateProject(req, res) {
     }
 
     // Get new Cloudinary image URLs
-    const newImages = (req.files?.newImages || []).map(
+    const newImages = (req.files || []).map(
       (file) => file.path
     );
 
